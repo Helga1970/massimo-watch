@@ -7,7 +7,11 @@ CHAT = os.environ.get('CHAT_ID', '').strip()
 
 
 def fetch():
-    req = urllib.request.Request(LINK, headers={'Accept-Language': 'hu-HU,hu;q=0.9,en;q=0.8'})
+    req = urllib.request.Request(LINK, headers={
+        'User-Agent': 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'hu-HU,hu;q=0.9,en;q=0.8',
+    })
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             return r.status, r.read().decode('utf-8', 'replace')
