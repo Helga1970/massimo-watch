@@ -1,4 +1,4 @@
-import json, os, re, sys, urllib.request, urllib.error
+import html as html_lib, http.cookiejar, json, os, re, sys, time, urllib.parse, urllib.request, urllib.error
 
 LINK = 'https://www.massimodutti.com/hu/100-kasmir-sal-l06300851?pelement=61729497&colorId=403'
 STATE_FILE = 'state.json'
@@ -6,19 +6,31 @@ TOKEN = os.environ.get('TOKEN', '').strip()
 CHAT = os.environ.get('CHAT_ID', '').strip()
 
 
+HEADERS = {
+    'User-Agent': 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    'Accept-Language': 'hu-HU,hu;q=0.9,en;q=0.8',
+}
+
+
 def fetch():
-    req = urllib.request.Request(LINK, headers={
-        'User-Agent': 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'hu-HU,hu;q=0.9,en;q=0.8',
-    })
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            return r.status, r.read().decode('utf-8', 'replace')
-    except urllib.error.HTTPError as e:
-        return e.code, e.read().decode('utf-8', 'replace')
-    except Exception as e:
-        return 0, str(e)
+    jar = http.cookiejar.CookieJar()
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+    url, code, body = LINK, 0, ''
+    for _ in range(4):
+        try:
+            with opener.open(urllib.request.Request(url, headers=HEADERS), timeout=30) as r:
+                code, body = r.status, r.read().decode('utf-8', 'replace')
+        except urllib.error.HTTPError as e:
+            return e.code, e.read().decode('utf-8', 'replace')
+        except Exception as e:
+            return 0, str(e)
+        m = re.search(r'http-equiv="refresh"\s+content="(\d+);\s*URL=\'?([^\'"]+)', body, re.I)
+        if not m:
+            break
+        time.sleep(int(m.group(1)) + 1)
+        url = urllib.parse.urljoin(url, html_lib.unescape(m.group(2)))
+    return code, body
 
 
 def parse(html):
