@@ -1,6 +1,7 @@
 import html as html_lib, http.cookiejar, json, os, re, sys, time, urllib.parse, urllib.request, urllib.error
 
 LINK = 'https://www.massimodutti.com/hu/100-kasmir-sal-l06300851?pelement=61729497&colorId=403'
+IT_LINK = 'https://www.massimodutti.com/it/foulard-100-cashmere-l06300851?pelement=61729500&colorId=403'
 STATE_FILE = 'state.json'
 TOKEN = os.environ.get('TOKEN', '').strip()
 CHAT = os.environ.get('CHAT_ID', '').strip()
@@ -13,10 +14,10 @@ HEADERS = {
 }
 
 
-def fetch():
+def fetch(link=None):
     jar = http.cookiejar.CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
-    url, code, body = LINK, 0, ''
+    url, code, body = link or LINK, 0, ''
     for _ in range(4):
         try:
             with opener.open(urllib.request.Request(url, headers=HEADERS), timeout=30) as r:
@@ -48,6 +49,24 @@ def parse(html):
     return '?'
 
 
+def it_prices(html):
+    """Кандидаты цены: сначала из данных страницы, потом из текста."""
+    out = []
+    for m in re.finditer(r'"price"\s*:\s*"?(\d+(?:[.,]\d+)?)', html):
+        out.append(float(m.group(1).replace(',', '.')))
+    return out
+
+
+def it_price(html):
+    p = it_prices(html)
+    if p:
+        return p[0]
+    t = re.sub(r'<(script|style|noscript)\b[^>]*>[\s\S]*?</\1>', ' ', html, flags=re.I)
+    t = re.sub(r'<[^>]*>', ' ', t)
+    m = re.search(r'(\d+(?:[.,]\d+)?)\s*€', t)
+    return float(m.group(1).replace(',', '.')) if m else None
+
+
 def send(text):
     data = json.dumps({'chat_id': CHAT, 'text': text, 'disable_web_page_preview': True}).encode()
     req = urllib.request.Request(f'https://api.telegram.org/bot{TOKEN}/sendMessage', data=data,
@@ -62,6 +81,9 @@ def main():
         print('HTTP:', code, '| размер:', len(html), '| артикул:', '6300/851' in html,
               '| результат:', s)
         print(html[:300].replace('\n', ' '))
+        c2, h2 = fetch(IT_LINK)
+        print('ИТАЛИЯ HTTP:', c2, '| размер:', len(h2), '| цена:', it_price(h2),
+              '| кандидаты:', it_prices(h2)[:6])
         return
     try:
         st = json.load(open(STATE_FILE))
@@ -78,7 +100,19 @@ def main():
             send('🔔 Голубая кашемировая шаль Massimo Dutti Hungary 6300/851/403 доступна! ' + LINK)
         elif n >= 3:
             send('Проверки восстановлены. Шали пока нет.')
-        st = {'state': s, 'errors': 0}
+        st = {'state': s, 'errors': 0, 'it_price': st.get('it_price')}
+    try:
+        c2, h2 = fetch(IT_LINK)
+        p = it_price(h2) if c2 == 200 else None
+        base = st.get('it_price')
+        if p is not None:
+            if base is None or p > base:
+                st['it_price'] = p
+            elif p < base - 0.01:
+                send(f'🏷 Скидка на шаль в Италии: было {base:g} €, стало {p:g} €. ' + IT_LINK)
+                st['it_price'] = p
+    except Exception:
+        pass
     if st != old:
         json.dump(st, open(STATE_FILE, 'w'))
 
