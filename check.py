@@ -77,9 +77,7 @@ def page_text(html):
 def cos_size36(html):
     """'yes' если размер 36 можно купить, 'no' если стоит «Notify me», '?' если не разобрали."""
     t = page_text(html)
-    if 'add to bag' not in t:
-        return '?'
-    m = re.search(r'\b36\b([^0-9]{0,60}?)\b38\b', t)
+    m = re.search(r'select size(?:(?!\b44\b).){0,300}?\b36\b([^0-9]{0,60}?)\b38\b', t)
     if not m:
         return '?'
     return 'no' if 'notify me' in m.group(1) else 'yes'
