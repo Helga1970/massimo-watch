@@ -2,6 +2,7 @@ import html as html_lib, http.cookiejar, json, os, re, sys, time, urllib.parse, 
 
 LINK = 'https://www.massimodutti.com/hu/100-kasmir-sal-l06300851?pelement=61729497&colorId=403'
 IT_LINK = 'https://www.massimodutti.com/it/foulard-100-cashmere-l06300851?pelement=61729500&colorId=403'
+COS_LINK = 'https://www.cos.com/en-eu-e/women/womenswear/shirts/blouses/product/gathered-pima-cotton-blouse-berry-1318320002'
 STATE_FILE = 'state.json'
 TOKEN = os.environ.get('TOKEN', '').strip()
 CHAT = os.environ.get('CHAT_ID', '').strip()
@@ -67,6 +68,23 @@ def it_price(html):
     return float(m.group(1).replace(',', '.')) if m else None
 
 
+def page_text(html):
+    t = re.sub(r'<(script|style|noscript)\b[^>]*>[\s\S]*?</\1>', ' ', html, flags=re.I)
+    t = re.sub(r'<[^>]*>', ' ', t)
+    return re.sub(r'&nbsp;|\s+', ' ', t).lower()
+
+
+def cos_size36(html):
+    """'yes' если размер 36 можно купить, 'no' если стоит «Notify me», '?' если не разобрали."""
+    t = page_text(html)
+    if 'add to bag' not in t:
+        return '?'
+    m = re.search(r'\b36\b([^0-9]{0,60}?)\b38\b', t)
+    if not m:
+        return '?'
+    return 'no' if 'notify me' in m.group(1) else 'yes'
+
+
 def send(text):
     data = json.dumps({'chat_id': CHAT, 'text': text, 'disable_web_page_preview': True}).encode()
     req = urllib.request.Request(f'https://api.telegram.org/bot{TOKEN}/sendMessage', data=data,
@@ -84,6 +102,11 @@ def main():
         c2, h2 = fetch(IT_LINK)
         print('ИТАЛИЯ HTTP:', c2, '| размер:', len(h2), '| цена:', it_price(h2),
               '| кандидаты:', it_prices(h2)[:6])
+        c3, h3 = fetch(COS_LINK)
+        t3 = page_text(h3)
+        print('COS HTTP:', c3, '| размер:', len(h3), '| 36:', cos_size36(h3) if c3 == 200 else '?')
+        for mm in list(re.finditer(r'\b36\b', t3))[:4]:
+            print('  ...' + t3[max(0, mm.start() - 40):mm.end() + 70] + '...')
         return
     try:
         st = json.load(open(STATE_FILE))
@@ -100,7 +123,8 @@ def main():
             send('🔔 Голубая кашемировая шаль Massimo Dutti Hungary 6300/851/403 доступна! ' + LINK)
         elif n >= 3:
             send('Проверки восстановлены. Шали пока нет.')
-        st = {'state': s, 'errors': 0, 'it_price': st.get('it_price')}
+        st['state'] = s
+        st['errors'] = 0
     try:
         c2, h2 = fetch(IT_LINK)
         p = it_price(h2) if c2 == 200 else None
@@ -111,6 +135,20 @@ def main():
             elif p < base - 0.01:
                 send(f'🏷 Скидка на шаль в Италии: было {base:g} €, стало {p:g} €. ' + IT_LINK)
                 st['it_price'] = p
+    except Exception:
+        pass
+    try:
+        c3, h3 = fetch(COS_LINK)
+        z = cos_size36(h3) if c3 == 200 else '?'
+        if z == '?':
+            st['cos_err'] = min(st.get('cos_err', 0) + 1, 13)
+            if st['cos_err'] == 12:
+                send('COS: не удаётся проверить блузку (12 проверок подряд). ' + COS_LINK)
+        else:
+            if z == 'yes' and st.get('cos36') != 'yes':
+                send('🔔 COS: блузка, размер 36 появилась в наличии! ' + COS_LINK)
+            st['cos36'] = z
+            st['cos_err'] = 0
     except Exception:
         pass
     if st != old:
