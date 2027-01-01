@@ -3,6 +3,11 @@ import html as html_lib, http.cookiejar, json, os, re, sys, time, urllib.parse, 
 LINK = 'https://www.massimodutti.com/hu/100-kasmir-sal-l06300851?pelement=61729497&colorId=403'
 IT_LINK = 'https://www.massimodutti.com/it/foulard-100-cashmere-l06300851?pelement=61729500&colorId=403'
 COS_LINK = 'https://www.cos.com/en-eu-e/women/womenswear/shirts/blouses/product/gathered-pima-cotton-blouse-berry-1318320002'
+# Куртка COS (тёмно-красная), нужны размеры S или M. Чтобы добавить ещё сайт, допиши строку сюда.
+JACKETS = [
+    ('Италия', 'it', 'https://www.cos.com/it-it/women/womenswear/coatsjackets/jackets/product/gathered-quilted-down-jacket-dark-red-1323837003'),
+]
+JACKET_SIZES = ('s', 'm')
 STATE_FILE = 'state.json'
 TOKEN = os.environ.get('TOKEN', '').strip()
 CHAT = os.environ.get('CHAT_ID', '').strip()
@@ -83,6 +88,39 @@ def cos_size36(html):
     return 'no' if 'notify me' in m.group(1) else 'yes'
 
 
+def cos_sizes(html):
+    """Размеры на странице COS: {'xs': False, 's': False, ...}, True = можно купить.
+    Пустой словарь, если это не страница куртки или размеры не разобрали."""
+    t = page_text(html)
+    if 'gathered quilted' not in t and 'giacca in piumino' not in t and 'pehelydzseki' not in t:
+        return {}
+    start = 0
+    h = re.search(r'select size|seleziona la taglia|v[aá]lassz m[eé]retet|m[eé]ret kiv[aá]laszt[aá]sa', t)
+    if h:
+        start = h.end()
+    else:
+        h = re.search(r'(?<![a-z])s(?:\s*notify me)?\s+m(?![a-z])', t)
+        if not h:
+            return {}
+        start = h.start()
+    block = re.split(r'style with|add to bag|add to basket|aggiungi', t[start:start + 400])[0]
+    out = {}
+    for m in re.finditer(r'(?<![a-z0-9])(xxs|xs|xxl|xl|s|m|l)(?=\s|notify|$)(\s*notify me)?', block):
+        size = m.group(1)
+        if size in out:
+            break
+        out[size] = m.group(2) is None
+    return out
+
+
+def jacket_state(html):
+    """'yes' если S или M можно купить, 'no' если нет, '?' если не разобрали."""
+    z = cos_sizes(html)
+    if not all(s in z for s in JACKET_SIZES):
+        return '?', z
+    return ('yes' if any(z[s] for s in JACKET_SIZES) else 'no'), z
+
+
 def send(text):
     data = json.dumps({'chat_id': CHAT, 'text': text, 'disable_web_page_preview': True}).encode()
     req = urllib.request.Request(f'https://api.telegram.org/bot{TOKEN}/sendMessage', data=data,
@@ -105,6 +143,13 @@ def main():
         print('COS HTTP:', c3, '| размер:', len(h3), '| 36:', cos_size36(h3) if c3 == 200 else '?')
         for mm in list(re.finditer(r'\b36\b', t3))[:4]:
             print('  ...' + t3[max(0, mm.start() - 40):mm.end() + 70] + '...')
+        for name, key, link in JACKETS:
+            c4, h4 = fetch(link)
+            if c4 == 200:
+                js, z = jacket_state(h4)
+            else:
+                js, z = '?', {}
+            print('КУРТКА', name, 'HTTP:', c4, '| размер:', len(h4), '| S/M:', js, '| размеры:', z)
         return
     try:
         st = json.load(open(STATE_FILE))
@@ -149,6 +194,22 @@ def main():
             st['cos_err'] = 0
     except Exception:
         pass
+    for name, key, link in JACKETS:
+        try:
+            c4, h4 = fetch(link)
+            js, z = jacket_state(h4) if c4 == 200 else ('?', {})
+            if js == '?':
+                st['jk_err_' + key] = min(st.get('jk_err_' + key, 0) + 1, 13)
+                if st['jk_err_' + key] == 12:
+                    send(f'COS: не удаётся проверить куртку ({name}), 12 проверок подряд. ' + link)
+            else:
+                if js == 'yes' and st.get('jk_' + key) != 'yes':
+                    got = ', '.join(s.upper() for s in JACKET_SIZES if z.get(s))
+                    send(f'🔔 COS ({name}): тёмно-красная куртка, размер {got} в наличии! ' + link)
+                st['jk_' + key] = js
+                st['jk_err_' + key] = 0
+        except Exception:
+            pass
     if st != old:
         json.dump(st, open(STATE_FILE, 'w'))
 
