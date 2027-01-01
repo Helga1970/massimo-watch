@@ -6,9 +6,9 @@ COS_LINK = 'https://www.cos.com/en-eu-e/women/womenswear/shirts/blouses/product/
 # Куртка COS (тёмно-красная), нужны размеры S или M. Чтобы добавить ещё сайт, допиши строку сюда.
 JACKETS = [
     ('Венгрия', 'hu', 'https://www.cos.com/en-eu-e/women/womenswear/coatsjackets/jackets/product/gathered-quilted-down-jacket-dark-red-1323837003'),
-    ('Италия', 'it', 'https://www.cos.com/it-it/women/womenswear/coatsjackets/jackets/product/gathered-quilted-down-jacket-dark-red-1323837003'),
 ]
-# Если итальянская версия и после этого отвечает 403, её надо убрать из списка (строка выше): сайт не пускает скрипт.
+# Итальянская версия (cos.com/it-it/...) отвечает скрипту 403 даже с заголовками браузера, поэтому её здесь нет.
+# Для Италии используется кнопка «Notify me» на самом сайте COS.
 JACKET_SIZES = ('s', 'm')
 STATE_FILE = 'state.json'
 TOKEN = os.environ.get('TOKEN', '').strip()
