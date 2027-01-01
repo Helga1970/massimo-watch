@@ -6,8 +6,9 @@ COS_LINK = 'https://www.cos.com/en-eu-e/women/womenswear/shirts/blouses/product/
 # Куртка COS (тёмно-красная), нужны размеры S или M. Чтобы добавить ещё сайт, допиши строку сюда.
 JACKETS = [
     ('Венгрия', 'hu', 'https://www.cos.com/en-eu-e/women/womenswear/coatsjackets/jackets/product/gathered-quilted-down-jacket-dark-red-1323837003'),
+    ('Италия', 'it', 'https://www.cos.com/it-it/women/womenswear/coatsjackets/jackets/product/gathered-quilted-down-jacket-dark-red-1323837003'),
 ]
-# Итальянский магазин (cos.com/it-it/...) не пускает с венгерского адреса: 403 Access Denied. Поэтому его здесь нет.
+# Если итальянская версия и после этого отвечает 403, её надо убрать из списка (строка выше): сайт не пускает скрипт.
 JACKET_SIZES = ('s', 'm')
 STATE_FILE = 'state.json'
 TOKEN = os.environ.get('TOKEN', '').strip()
@@ -28,6 +29,14 @@ def fetch(link=None):
     headers = dict(HEADERS)
     if '/it-it/' in url or '/it/' in url:  # итальянский сайт открываем с итальянским языком, как браузер в Италии
         headers['Accept-Language'] = 'it-IT,it;q=0.9,en;q=0.8'
+    if 'cos.com/it-it/' in url:  # заголовки, которые браузер шлёт при открытии страницы по ссылке
+        headers.update({
+            'Upgrade-Insecure-Requests': '1',
+            'Sec-Fetch-Dest': 'document',
+            'Sec-Fetch-Mode': 'navigate',
+            'Sec-Fetch-Site': 'none',
+            'Sec-Fetch-User': '?1',
+        })
     for _ in range(4):
         try:
             with opener.open(urllib.request.Request(url, headers=headers), timeout=30) as r:
