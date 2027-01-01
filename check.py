@@ -6,8 +6,8 @@ COS_LINK = 'https://www.cos.com/en-eu-e/women/womenswear/shirts/blouses/product/
 # Куртка COS (тёмно-красная), нужны размеры S или M. Чтобы добавить ещё сайт, допиши строку сюда.
 JACKETS = [
     ('Венгрия', 'hu', 'https://www.cos.com/en-eu-e/women/womenswear/coatsjackets/jackets/product/gathered-quilted-down-jacket-dark-red-1323837003'),
-    ('Италия', 'it', 'https://www.cos.com/it-it/women/womenswear/coatsjackets/jackets/product/gathered-quilted-down-jacket-dark-red-1323837003'),
 ]
+# Итальянский магазин (cos.com/it-it/...) не пускает с венгерского адреса: 403 Access Denied. Поэтому его здесь нет.
 JACKET_SIZES = ('s', 'm')
 STATE_FILE = 'state.json'
 TOKEN = os.environ.get('TOKEN', '').strip()
