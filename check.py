@@ -5,6 +5,7 @@ IT_LINK = 'https://www.massimodutti.com/it/foulard-100-cashmere-l06300851?peleme
 COS_LINK = 'https://www.cos.com/en-eu-e/women/womenswear/shirts/blouses/product/gathered-pima-cotton-blouse-berry-1318320002'
 # Куртка COS (тёмно-красная), нужны размеры S или M. Чтобы добавить ещё сайт, допиши строку сюда.
 JACKETS = [
+    ('Венгрия', 'hu', 'https://www.cos.com/en-eu-e/women/womenswear/coatsjackets/jackets/product/gathered-quilted-down-jacket-dark-red-1323837003'),
     ('Италия', 'it', 'https://www.cos.com/it-it/women/womenswear/coatsjackets/jackets/product/gathered-quilted-down-jacket-dark-red-1323837003'),
 ]
 JACKET_SIZES = ('s', 'm')
@@ -24,9 +25,12 @@ def fetch(link=None):
     jar = http.cookiejar.CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     url, code, body = link or LINK, 0, ''
+    headers = dict(HEADERS)
+    if '/it-it/' in url or '/it/' in url:  # итальянский сайт открываем с итальянским языком, как браузер в Италии
+        headers['Accept-Language'] = 'it-IT,it;q=0.9,en;q=0.8'
     for _ in range(4):
         try:
-            with opener.open(urllib.request.Request(url, headers=HEADERS), timeout=30) as r:
+            with opener.open(urllib.request.Request(url, headers=headers), timeout=30) as r:
                 code, body = r.status, r.read().decode('utf-8', 'replace')
         except urllib.error.HTTPError as e:
             return e.code, e.read().decode('utf-8', 'replace')
@@ -150,6 +154,8 @@ def main():
             else:
                 js, z = '?', {}
             print('КУРТКА', name, 'HTTP:', c4, '| размер:', len(h4), '| S/M:', js, '| размеры:', z)
+            if c4 != 200:
+                print('  ответ сайта:', re.sub(r'\s+', ' ', h4)[:300])
         return
     try:
         st = json.load(open(STATE_FILE))
